@@ -1,0 +1,47 @@
+# EDA Simulation (VCS / Verilator / Verdi / Icarus)
+simv
+simv.daidir/
+csrc/
+obj_dir/
+ucli.key
+vc_hdrs.h
+*.fsdb
+*.vcd
+*.vpd
+*.shm/
+verdiLog/
+novas.*
+DVEfiles/
+*.log
+*.key
+
+# Synthesis / LEC / DFT / P&R Temp & Work Files
+work/
+alib-52/
+*.svf
+*.pvl
+*.syn
+*.mr
+command.log
+default.svf
+fv/
+genus.cmd*
+genus.log*
+innovus.cmd*
+innovus.log*
+innovus.logv*
+*.enc.dat/
+*.drc.rpt
+
+# Python / PyTorch
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
