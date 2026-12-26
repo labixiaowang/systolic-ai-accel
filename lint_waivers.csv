@@ -1,0 +1,2 @@
+instance,signal,rule_id,justification,approver
+ai_accel_top.u_core_icg,en_latched_q,LATCH_INFERRED,Deliberate active-low transparent latch for behavioral ICG cell model (replaced by CLKGATETST macro under +define+USE_FOUNDRY_ICG),architect

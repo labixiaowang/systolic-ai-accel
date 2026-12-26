@@ -25,7 +25,7 @@
 ## 2. Phase Milestones (WBS)
 
 - [x] **Phase 0: Architecture Freeze** — `docs/arch_spec.md` (v1.0 Frozen), register map, clock/reset plan, directory setup, GitHub repo live
-- [ ] **Phase 1: Frontend RTL** — `icg_cell`, `reset_sync`, `async_fifo`, `pe_int8`, `systolic_array`, `sram_sp_wrapper`, `pingpong_sram_ctrl`, `axi_lite_ctrl`, `ai_accel_top` *(In Progress)*
+- [~] **Phase 1: Frontend RTL** — All 9 modules implemented (`icg_cell`, `reset_sync`, `async_fifo`, `pe_int8`, `systolic_array`, `sram_sp_wrapper`, `pingpong_sram_ctrl`, `axi_lite_ctrl`, `ai_accel_top`) + `sim/filelist.f` + `lint_waivers.csv`; pending EDA Lint & Unit TB signoff
 - [ ] **Phase 2: Verification** — PyTorch Golden Model, SV Unit TBs, Top-level self-checking regression
 - [ ] **Phase 3: Synthesis & STA** — SDC, DC/Genus netlist, Formality LEC, baseline PPA
 - [ ] **Phase 4: DFT & ATPG** — Scan Chain insertion, DRC clean, Stuck-at & Transition ATPG, post-DFT LEC
@@ -37,15 +37,15 @@
 
 | Module | File | RTL | Lint | Unit TB | Syn | DFT Ready | Notes |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| `icg_cell` | `rtl/common/icg_cell.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Latch-based ICG + `test_en` |
-| `reset_sync` | `rtl/common/reset_sync.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Async assert, sync de-assert + `test_mode` bypass |
-| `async_fifo` | `rtl/common/async_fifo.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | 64-bit × 16 Gray-code CDC |
-| `pe_int8` | `rtl/core/pe_int8.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | INT8×INT8→INT32 WS MAC |
-| `systolic_array` | `rtl/core/systolic_array.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | 8×8 PE grid + skew/deskew |
-| `sram_sp_wrapper` | `rtl/mem/sram_sp_wrapper.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | 64b×64 switchable regfile / 55nm macro |
-| `pingpong_sram_ctrl` | `rtl/mem/pingpong_sram_ctrl.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Double-buffer Bank 0 / Bank 1 controller |
-| `axi_lite_ctrl` | `rtl/bus/axi_lite_ctrl.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | 32-bit CSR + IRQ |
-| `ai_accel_top` | `rtl/top/ai_accel_top.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Top integration (AXI4-Lite + AXI-Stream) |
+| `icg_cell` | `rtl/common/icg_cell.sv` | ☑ | ☐ | ☐ | ☐ | ☑ | Latch-based ICG + `test_en` + `USE_FOUNDRY_ICG` hook |
+| `reset_sync` | `rtl/common/reset_sync.sv` | ☑ | ☐ | ☐ | ☐ | ☑ | Async assert, sync de-assert + `test_mode` bypass |
+| `async_fifo` | `rtl/common/async_fifo.sv` | ☑ | ☐ | ☐ | ☐ | ☑ | 64-bit × 16 Gray-code CDC + pow2 elaboration check |
+| `pe_int8` | `rtl/core/pe_int8.sv` | ☑ | ☐ | ☐ | ☐ | ☑ | INT8×INT8→INT32 WS MAC + stall-aware `en_i` |
+| `systolic_array` | `rtl/core/systolic_array.sv` | ☑ | ☐ | ☐ | ☐ | ☑ | 8×8 PE grid + skew/deskew + registered ReLU/quant/clamp |
+| `sram_sp_wrapper` | `rtl/mem/sram_sp_wrapper.sv` | ☑ | ☐ | ☐ | ☐ | ☑ | 64b×64 switchable regfile / `USE_FOUNDRY_SRAM` + DFT bypass |
+| `pingpong_sram_ctrl` | `rtl/mem/pingpong_sram_ctrl.sv` | ☑ | ☐ | ☐ | ☐ | ☑ | Double-buffer Bank 0/1 + lossless FIFO_OUT backpressure |
+| `axi_lite_ctrl` | `rtl/bus/axi_lite_ctrl.sv` | ☑ | ☐ | ☐ | ☐ | ☑ | 32-bit CSR + IRQ + CDC sync + registered ICG wake |
+| `ai_accel_top` | `rtl/top/ai_accel_top.sv` | ☑ | ☐ | ☐ | ☐ | ☑ | Pure structural top integration (AXI4-Lite + AXI-Stream) |
 
 ---
 
@@ -64,3 +64,4 @@
 ## 5. Session Log
 
 - `2026-12-26`: Initialized workspace & public GitHub repo `labixiaowang/systolic-ai-accel`. Completed **Phase 0 Gate Review** and froze `docs/arch_spec.md` v1.0 (WS 8×8, 100/250 MHz, Switchable Ping-Pong SRAM, AXI4-Lite + AXI-Stream). Ready for Phase 1 RTL.
+- `2026-12-26`: Implemented all 9 Phase 1 synthesizable SystemVerilog RTL modules following `rtl-design` & `dft` skill rules (`default_nettype none`, Shift-Left DFT `test_mode`/`test_en` bypasses, registered ICG wake logic, lossless backpressure, SRAM DFT bypass hook). Added `sim/filelist.f` and `lint_waivers.csv`. Pending EDA Lint & Phase 2 Unit/Top TB regression.
