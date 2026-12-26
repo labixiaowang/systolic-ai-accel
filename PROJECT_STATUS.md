@@ -3,29 +3,29 @@
 > **Project**: `systolic-ai-accel` (8×8 INT8 Systolic Array AI Inference Accelerator Core)  
 > **Repository**: `https://github.com/labixiaowang/systolic-ai-accel` (Public)  
 > **Process / Flow**: 55nm CMOS | Linux EDA (VCS + DC/Genus + Formality + Innovus/ICC2 + DFT/ATPG)  
-> **Current Phase**: `Phase 0 — Architecture Freeze`  
+> **Current Phase**: `Phase 1 — Frontend RTL Design`  
 > **Last Updated**: `2026-12-26`
 
 ---
 
-## 1. Target KPIs
+## 1. Frozen Target KPIs
 
 | Metric | Target | Current / Measured | Status |
 | :--- | :--- | :--- | :--- |
-| Compute Array | 8×8 INT8 PE (64 MACs/cycle) | Spec Draft | Pending Freeze |
-| Target Frequency (`core_clk`) | 200–300 MHz (TBD in Phase 0) | TBD | Pending Freeze |
-| Peak Throughput | 25.6–38.4 GOPS @ 200–300 MHz | TBD | Pending Freeze |
-| Core Area / Gate Count | TBD (55nm post-syn baseline) | TBD | Pending |
-| Total Power (ICG On) | TBD | TBD | Pending |
-| DFT Stuck-at Coverage | > 98% | TBD | Pending |
-| DFT Transition Coverage | > 90% | TBD | Pending |
+| Compute Array | 8×8 INT8 WS PE (64 MACs/cycle) | Spec Frozen | Ready for RTL |
+| Target Frequency (`bus_clk` / `core_clk`) | 100 MHz / 250 MHz | Spec Frozen | Ready for RTL |
+| Peak Throughput | 32.0 GOPS (INT8 @ 250 MHz) | Spec Frozen | Ready for RTL |
+| Core Area / Gate Count | TBD (55nm post-syn baseline) | TBD | Pending Phase 3 |
+| Total Power (ICG On) | TBD | TBD | Pending Phase 3 |
+| DFT Stuck-at Coverage | > 98% | TBD | Pending Phase 4 |
+| DFT Transition Coverage | > 90% | TBD | Pending Phase 4 |
 
 ---
 
 ## 2. Phase Milestones (WBS)
 
-- [ ] **Phase 0: Architecture Freeze** — `docs/arch_spec.md`, register map, clock/reset plan, directory setup *(In Progress)*
-- [ ] **Phase 1: Frontend RTL** — PE, Systolic Array, Async FIFO, Ping-Pong SRAM Ctrl, ICG, AXI Wrapper, Top
+- [x] **Phase 0: Architecture Freeze** — `docs/arch_spec.md` (v1.0 Frozen), register map, clock/reset plan, directory setup, GitHub repo live
+- [ ] **Phase 1: Frontend RTL** — `icg_cell`, `reset_sync`, `async_fifo`, `pe_int8`, `systolic_array`, `sram_sp_wrapper`, `pingpong_sram_ctrl`, `axi_lite_ctrl`, `ai_accel_top` *(In Progress)*
 - [ ] **Phase 2: Verification** — PyTorch Golden Model, SV Unit TBs, Top-level self-checking regression
 - [ ] **Phase 3: Synthesis & STA** — SDC, DC/Genus netlist, Formality LEC, baseline PPA
 - [ ] **Phase 4: DFT & ATPG** — Scan Chain insertion, DRC clean, Stuck-at & Transition ATPG, post-DFT LEC
@@ -38,26 +38,29 @@
 | Module | File | RTL | Lint | Unit TB | Syn | DFT Ready | Notes |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | `icg_cell` | `rtl/common/icg_cell.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Latch-based ICG + `test_en` |
-| `async_fifo` | `rtl/common/async_fifo.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Gray-code CDC |
-| `pe_int8` | `rtl/core/pe_int8.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | INT8×INT8→INT32 MAC |
-| `systolic_array` | `rtl/core/systolic_array.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | 8×8 PE grid |
-| `pingpong_sram_ctrl` | `rtl/mem/pingpong_sram_ctrl.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Double-buffer control |
-| `axi_lite_ctrl` | `rtl/bus/axi_lite_ctrl.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | CSR + IRQ (can reuse `SKD_EE213_AXI` patterns) |
-| `ai_accel_top` | `rtl/top/ai_accel_top.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Top integration |
+| `reset_sync` | `rtl/common/reset_sync.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Async assert, sync de-assert + `test_mode` bypass |
+| `async_fifo` | `rtl/common/async_fifo.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | 64-bit × 16 Gray-code CDC |
+| `pe_int8` | `rtl/core/pe_int8.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | INT8×INT8→INT32 WS MAC |
+| `systolic_array` | `rtl/core/systolic_array.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | 8×8 PE grid + skew/deskew |
+| `sram_sp_wrapper` | `rtl/mem/sram_sp_wrapper.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | 64b×64 switchable regfile / 55nm macro |
+| `pingpong_sram_ctrl` | `rtl/mem/pingpong_sram_ctrl.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Double-buffer Bank 0 / Bank 1 controller |
+| `axi_lite_ctrl` | `rtl/bus/axi_lite_ctrl.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | 32-bit CSR + IRQ |
+| `ai_accel_top` | `rtl/top/ai_accel_top.sv` | ☐ | ☐ | ☐ | ☐ | ☐ | Top integration (AXI4-Lite + AXI-Stream) |
 
 ---
 
-## 4. Open Decisions & Risks (Phase 0 Freeze Checklist)
+## 4. Frozen Decisions & Open Risks
 
-| ID | Risk / Question | Impact | Mitigation / Decision | Status |
+| ID | Risk / Decision | Impact | Final Decision / Mitigation | Status |
 | :--- | :--- | :--- | :--- | :--- |
-| D1 | Systolic dataflow: Weight-Stationary (WS) vs. Output-Stationary (OS) | PE structure & SRAM BW | Recommend **Weight-Stationary (WS)** (Google TPU style) | Open |
-| D2 | Clock frequencies: `bus_clk` vs. `core_clk` | CDC Async FIFO & 55nm STA | Recommend `bus_clk = 100 MHz`, `core_clk = 250 MHz` | Open |
-| D3 | SRAM implementation in 55nm: Foundry SRAM macro (`.lib`/`.lef`) vs. Register-File / Blackbox | P&R & DFT shadow logic | Confirm if 55nm PDK includes SRAM compiler/macros | Open |
-| D4 | Data interface: AXI4-Lite CSR + AXI-Stream (or AXI4 Slave) for data loading | Bus complexity & TB scope | Recommend AXI4-Lite (CSR) + AXI-Stream (Data In/Out) | Open |
+| D1 | Systolic dataflow | PE & SRAM BW | **Weight-Stationary (WS)** (Google TPU style) | Frozen |
+| D2 | Clock domains & freq | CDC & 55nm STA | **`bus_clk = 100 MHz`, `core_clk = 250 MHz`** (32 GOPS) | Frozen |
+| D3 | SRAM implementation | P&R & DFT | **Switchable Wrapper** (`sram_sp_wrapper`, regfile default + `USE_FOUNDRY_SRAM` macro hook) | Frozen |
+| D4 | Top-level interfaces | Bus & TB | **AXI4-Lite (CSR) + AXI-Stream (Data In/Out)** | Frozen |
+| R1 | SRAM shadow logic when switching to Foundry Macro | DFT > 98% | Add observation/bypass wrapper option before Phase 4 if blackbox macro is enabled | Open |
 
 ---
 
 ## 5. Session Log
 
-- `2026-12-26`: Initialized workspace structure, `PROJECT_STATUS.md`, and `docs/arch_spec.md` draft; created public GitHub repository `labixiaowang/systolic-ai-accel`; started Phase 0.
+- `2026-12-26`: Initialized workspace & public GitHub repo `labixiaowang/systolic-ai-accel`. Completed **Phase 0 Gate Review** and froze `docs/arch_spec.md` v1.0 (WS 8×8, 100/250 MHz, Switchable Ping-Pong SRAM, AXI4-Lite + AXI-Stream). Ready for Phase 1 RTL.

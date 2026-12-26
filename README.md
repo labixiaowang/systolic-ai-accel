@@ -11,8 +11,8 @@
 - **Backend & DFT (55nm)**: DC/Genus Synthesis, Formality LEC, STA, **Scan Chain Insertion + ATPG (Stuck-at > 98% / Transition)**, and Innovus/ICC2 P&R
 
 ## Project Roadmap
-- [ ] **Phase 0**: Architecture Freeze (`docs/arch_spec.md`, register map, clock/reset plan) — *In Progress*
-- [ ] **Phase 1**: Frontend RTL Design (PE, Array, Async FIFO, Ping-Pong SRAM Ctrl, ICG, AXI Wrapper, Top)
+- [x] **Phase 0**: Architecture Freeze (`docs/arch_spec.md` v1.0 Frozen, register map, clock/reset plan)
+- [ ] **Phase 1**: Frontend RTL Design (ICG, Reset Sync, Async FIFO, PE, 8×8 Array, Ping-Pong SRAM, AXI Wrapper, Top) — *In Progress*
 - [ ] **Phase 2**: Verification & PyTorch Golden Model Regression
 - [ ] **Phase 3**: Logic Synthesis (55nm), Formality LEC & Pre-Layout STA
 - [ ] **Phase 4**: DFT Scan Chain Insertion & ATPG Signoff (>98% Stuck-at Coverage)
