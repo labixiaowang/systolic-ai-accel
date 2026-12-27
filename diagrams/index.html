@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>systolic-ai-accel · Interactive Hardware Diagrams</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0b0f17;
+      --content: #0f1623;
+      --card: #131c2b;
+      --sidebar: #0f1623;
+      --card-border: #223049;
+      --border: #263550;
+      --foreground: #e6edf7;
+      --muted-foreground: #8fa1bc;
+      --placeholder: #64748b;
+      --code-foreground: #f8fafc;
+      --primary: #2dd4bf;
+      --primary-foreground: #06221f;
+      --secondary: #1a263a;
+      --secondary-foreground: #dbe7f5;
+      --accent: #38bdf8;
+      --link: #38bdf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #fb7185;
+      --chart-1: #38bdf8;
+      --chart-2: #34d399;
+      --chart-3: #a78bfa;
+      --chart-4: #f472b6;
+      --chart-5: #fb923c;
+      --chart-6: #facc15;
+    }
+    body {
+      background-color: var(--background) !important;
+      color: var(--foreground) !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen p-6">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <header class="pb-4 border-b border-[var(--border)]">
+      <span class="font-mono text-xs px-2 py-0.5 rounded bg-[var(--secondary)] text-[var(--primary)]">systolic-ai-accel · Visual Guides</span>
+      <h1 class="text-2xl font-bold mt-2">交互式硬件架构与模块图谱集</h1>
+      <p class="text-sm text-[var(--muted-foreground)] mt-1">直接在浏览器中打开以下任一 HTML 文件即可交互查看架构动态信号流、逐拍脉动波前与 3D-DFT 扩展规划。</p>
+    </header>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <a href="./systolic_visual_atlas.html" class="block rounded-xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] p-5 space-y-2 transition">
+        <div class="font-mono text-xs text-[var(--primary)]">01 · Full Chip &amp; 9 Modules</div>
+        <h2 class="text-base font-bold">整芯片总图与九大模块全景海报</h2>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">包含 ai_accel_top 双时钟域动态信号流总图 + ①～⑨ 全部九个 RTL 模块的原理图卡片与点击推进镜头讲解。</p>
+      </a>
+      <a href="./systolic_8x8_array_diagram.html" class="block rounded-xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--chart-1)] p-5 space-y-2 transition">
+        <div class="font-mono text-xs text-[var(--chart-1)]">02 · 8×8 Cycle-Accurate Array</div>
+        <h2 class="text-base font-bold">8×8 脉动阵列完整电路与逐拍图解</h2>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">完整画出左三角 28 个 Skew DFF、中间 64 个 PE[r,c]、下三角 28 个 Deskew DFF，支持 t=0..18 逐拍推进与无 Skew 错误反例对比。</p>
+      </a>
+      <a href="./3d_dft_blueprint.html" class="block rounded-xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--warning)] p-5 space-y-2 transition">
+        <div class="font-mono text-xs text-[var(--warning)]">03 · 3D-IC &amp; DFT Research</div>
+        <h2 class="text-base font-bold">3D 芯片与 IEEE 1838 可测性规划图</h2>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">包含 Compute-on-Memory 3D 堆叠与 IEEE 1838 截面图、双 Die 俯视 Floorplan 版图（含 TSV+KOZ）及科研演进路线。</p>
+      </a>
+    </div>
+  </div>
+</body>
+</html>

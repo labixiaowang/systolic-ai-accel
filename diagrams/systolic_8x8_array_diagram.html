@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8×8 脉动阵列完整硬件结构与逐拍数据流图解</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0b0f17;
+      --content: #0f1623;
+      --card: #131c2b;
+      --sidebar: #0f1623;
+      --card-border: #223049;
+      --border: #263550;
+      --foreground: #e6edf7;
+      --muted-foreground: #8fa1bc;
+      --placeholder: #64748b;
+      --code-foreground: #f8fafc;
+      --primary: #2dd4bf;
+      --primary-foreground: #06221f;
+      --secondary: #1a263a;
+      --secondary-foreground: #dbe7f5;
+      --accent: #38bdf8;
+      --link: #38bdf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #fb7185;
+      --chart-1: #38bdf8;
+      --chart-2: #34d399;
+      --chart-3: #a78bfa;
+      --chart-4: #f472b6;
+      --chart-5: #fb923c;
+      --chart-6: #facc15;
+    }
+    body {
+      background-color: var(--background) !important;
+      color: var(--foreground) !important;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen p-3 sm:p-5">
+  <nav class="max-w-[1380px] mx-auto mb-3 px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+    <span class="font-mono font-bold text-[var(--primary)]">systolic-ai-accel / diagrams</span>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="./index.html" class="px-2 py-1 rounded bg-[var(--secondary)] hover:opacity-90">目录首页</a>
+      <a href="./systolic_visual_atlas.html" class="px-2 py-1 rounded bg-[var(--secondary)] hover:opacity-90">① 整芯片总图 + 9模块全景</a>
+      <a href="./systolic_8x8_array_diagram.html" class="px-2 py-1 rounded bg-[var(--secondary)] hover:opacity-90">② 8×8 脉动阵列逐拍图解</a>
+      <a href="./3d_dft_blueprint.html" class="px-2 py-1 rounded bg-[var(--secondary)] hover:opacity-90">③ 3D-IC &amp; DFT 规划布局图</a>
+    </div>
+  </nav>
+  <div class="max-w-[1380px] mx-auto space-y-3.5">
+
+    <!-- Header & Controls -->
+    <header class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-3.5 sm:p-4 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded font-mono text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">rtl/core/systolic_array.sv</span>
+            <h1 class="text-base sm:text-lg font-bold">8×8 INT8 脉动阵列完整电路图（28 个 Skew 触发器 + 64 个 PE + 28 个 Deskew 触发器）</h1>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-1">
+            横向蓝线：激活值 <span class="font-mono">A[i,r]</span> 每拍向右传 1 格 · 纵向绿线：32位部分和 <span class="font-mono">psum</span> 每拍向下累加 1 格 · 权重 <span class="font-mono">W[r,c]</span> 预先固定在每个 PE 内不动
+          </p>
+        </div>
+
+        <!-- Mode Switcher -->
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <button id="mode-single" onclick="setMode('single')" class="px-2.5 py-1.5 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">
+            ① 单行追踪 (只看第0行 A0,0..A0,7)
+          </button>
+          <button id="mode-stream" onclick="setMode('stream')" class="px-2.5 py-1.5 rounded font-medium bg-[var(--background)] text-[var(--muted-foreground)] border border-[var(--border)]">
+            ② 连续满流水 (连续灌4行 A0..A3)
+          </button>
+          <button id="mode-noskew" onclick="setMode('noskew')" class="px-2.5 py-1.5 rounded font-medium bg-[var(--background)] text-[var(--error)] border border-[var(--error)]">
+            ⚠️ 反例：去掉左三角 Skew 会怎样？
+          </button>
+        </div>
+      </div>
+
+      <!-- Cycle Playback Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-[var(--card-border)] text-xs">
+        <div class="flex items-center gap-1.5">
+          <button onclick="setCycle(0)" class="px-2.5 py-1 rounded bg-[var(--background)] border border-[var(--border)] font-mono">重置 t=0</button>
+          <button onclick="stepCycle(-1)" class="px-2.5 py-1 rounded bg-[var(--background)] border border-[var(--border)]">◀ 上一拍</button>
+          <button id="btn-play" onclick="togglePlay()" class="px-3 py-1 rounded font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">▶ 自动播放</button>
+          <button onclick="stepCycle(1)" class="px-2.5 py-1 rounded bg-[var(--background)] border border-[var(--border)]">下一拍 ▶</button>
+          <button onclick="setCycle(15)" class="px-2.5 py-1 rounded bg-[var(--secondary)] border border-[var(--chart-2)] text-[var(--chart-2)] font-medium">跳到 t=15 (8列对齐拍!)</button>
+        </div>
+
+        <div class="flex items-center gap-3 flex-1 min-w-[220px] max-w-md">
+          <span class="font-mono text-[var(--muted-foreground)] whitespace-nowrap">时钟拍数</span>
+          <input id="cycle-slider" type="range" min="0" max="18" value="1" oninput="setCycle(parseInt(this.value,10))" class="w-full accent-[var(--primary)]" />
+          <span id="cycle-badge" class="font-mono font-bold text-sm px-2.5 py-0.5 rounded bg-[var(--secondary)] whitespace-nowrap">t = 1</span>
+        </div>
+      </div>
+
+      <!-- Live Cycle Narrative -->
+      <div id="narrative-box" class="text-xs px-3 py-2 rounded-lg bg-[var(--secondary)] border-l-4 border-[var(--primary)] leading-relaxed"></div>
+    </header>
+
+    <!-- Full 8x8 Array SVG Canvas -->
+    <div class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-2 sm:p-3 overflow-x-auto">
+      <svg id="array-svg" viewBox="0 0 1240 910" class="w-full min-w-[980px] h-auto select-none"></svg>
+    </div>
+
+    <!-- Selected PE / Column Formula Inspector -->
+    <div id="pe-inspector" class="rounded-xl bg-[var(--card)] border border-[var(--border)] p-3.5 text-xs flex flex-wrap items-center justify-between gap-2">
+      <span>💡 <strong>交互提示：</strong>点击上图中任意一个 <strong>PE[r,c]</strong> 方块，这里会列出它在当前拍 <span class="font-mono">t</span> 正在执行的精确乘加公式与部分和来源。</span>
+      <span class="font-mono text-[var(--muted-foreground)]">公式验证：到达 PE[r,c] 的时刻 t = 行号 i + 行偏移 r + 列偏移 c</span>
+    </div>
+
+  </div>
+
+  <script>
+    const N = 8;
+    let curCycle = 1;
+    let curMode = 'single'; // 'single' | 'stream' | 'noskew'
+    let playTimer = null;
+    let selectedPE = { r: 1, c: 0 };
+
+    // Layout constants inside 1240 x 910 SVG
+    const SKEW_X0 = 92;     // Left start of 7 skew columns (col 0..6)
+    const SKEW_DX = 42;     // Width step per skew DFF
+    const GRID_X0 = 406;    // Left start of 8x8 PE grid
+    const PE_W    = 86;
+    const PE_H    = 50;
+    const PE_DX   = 98;     // Horizontal pitch of PE columns
+    const GRID_Y0 = 56;     // Top start of 8x8 PE grid
+    const PE_DY   = 60;     // Vertical pitch of PE rows
+    const DESKEW_Y0 = GRID_Y0 + N * PE_DY + 16; // Top of 7 deskew rows
+    const DESKEW_DY = 36;   // Height pitch per deskew DFF
+    const OUT_Y     = DESKEW_Y0 + 7 * DESKEW_DY + 18; // Final aligned output bar
+
+    function activeRowsCount() {
+      return curMode === 'stream' ? 4 : 1;
+    }
+
+    // Returns which row index `i` (0..3) is currently present at a location, or -1 if idle
+    function getWaveRowAtPE(r, c, t) {
+      const numRows = activeRowsCount();
+      if (curMode === 'noskew') {
+        // Without input skew, A[i, r] enters PE[r, 0] at t = i, reaches PE[r, c] at t = i + c!
+        const i = t - c;
+        return (i >= 0 && i < numRows) ? i : -1;
+      }
+      // With triangular input skew: A[i, r] reaches PE[r, c] at t = i + r + c
+      const i = t - r - c;
+      return (i >= 0 && i < numRows) ? i : -1;
+    }
+
+    // Skew DFFs on row r: there are r DFFs indexed s = 0 .. r-1 (from left to right, entering PE[r,0])
+    // Wait: input port is on the far left; signal travels through r DFFs before hitting PE[r,0].
+    // Align the r DFFs right-justified next to GRID_X0 so row 1 has 1 DFF right next to PE[1,0], row 7 has 7 DFFs!
+    // Let step k (k = 1..r, where k=1 is first DFF latched after t=i, k=r is output driving PE[r,0] at t=i+r)
+    function getWaveRowAtSkewDFF(r, k, t) {
+      if (curMode === 'noskew') return -1;
+      const numRows = activeRowsCount();
+      // At t = i, A[i,r] is at raw input wire; after 1 edge (t = i+1), k=1 holds A[i,r]; at t = i+r, k=r holds A[i,r] (and drives PE[r,0])!
+      const i = t - k;
+      return (i >= 0 && i < numRows) ? i : -1;
+    }
+
+    // Deskew DFFs on col c: there are (7 - c) DFFs below PE[7, c], indexed d = 1 .. (7 - c)
+    // Remember: PE[7,c] computes during t = i + 7 + c, so PE[7,c].psum_out_q holds final C[i,c] during t = i + 8 + c!
+    // Wait: if PE[7,c].psum_out_q is ALREADY a flip-flop inside PE[7,c]:
+    //   - At t = i + 8 + c, PE[7,c].psum_out_q outputs C[i,c].
+    //   - If col c has (7 - c) deskew DFFs:
+    //     d = 1 holds C[i,c] at t = i + 9 + c
+    //     ...
+    //     d = 7 - c holds C[i,c] at t = i + 8 + c + (7 - c) = i + 15!
+    //   - And for c = 7 (0 deskew DFFs), PE[7,7].psum_out_q itself holds C[i,7] at t = i + 8 + 7 = i + 15!
+    function getWaveRowAtDeskewDFF(c, d, t) {
+      if (curMode === 'noskew') return -1;
+      const numRows = activeRowsCount();
+      const i = t - (8 + c + d);
+      return (i >= 0 && i < numRows) ? i : -1;
+    }
+
+    // At t = i + 15, psum_deskewed[c] has C[i,c]; at t = i + 16, post_row_q outputs quantized C[i, 0..7]!
+    function getAlignedBusRow(c, t) {
+      const numRows = activeRowsCount();
+      if (curMode === 'noskew') {
+        // Without skew/deskew, col c bottom pops garbage out at t = i + 8 + c (misaligned!)
+        const i = t - (8 + c);
+        return (i >= 0 && i < numRows) ? i : -1;
+      }
+      const i = t - 15;
+      return (i >= 0 && i < numRows) ? i : -1;
+    }
+
+    function rowColor(i) {
+      const palette = ['var(--chart-1)', 'var(--chart-2)', 'var(--warning)', 'var(--chart-4)'];
+      return palette[i % palette.length];
+    }
+
+    function renderSVG() {
+      const svg = document.getElementById('array-svg');
+      let out = [];
+
+      // Definitions for arrowheads
+      out.push(`
+        <defs>
+          <marker id="arr-h" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--muted-foreground)" />
+          </marker>
+          <marker id="arr-v" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto">
+            <path d="M 0 1 L 7 4 L 0 7 z" fill="var(--chart-2)" />
+          </marker>
+        </defs>
+      `);
+
+      // Region Titles
+      out.push(`<text x="235" y="26" text-anchor="middle" fill="var(--chart-1)" font-size="13" font-weight="700">① 左三角输入错位缓冲 (Input Skew: 第 r 行串 r 个 DFF)</text>`);
+      out.push(`<text x="${GRID_X0 + 3.5*PE_DX + PE_W/2}" y="26" text-anchor="middle" fill="var(--foreground)" font-size="14" font-weight="700">② 8 × 8 权重固定脉动网格 (64 个 PE[r,c] · 激活右传 → · 部分和下传 ↓)</text>`);
+
+      // Top column headers (W col 0..7, psum_in = 0)
+      for (let c = 0; c < N; c++) {
+        const cx = GRID_X0 + c * PE_DX + PE_W / 2;
+        out.push(`<text x="${cx}" y="46" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-family="monospace">Col ${c} (psum=0↓)</text>`);
+      }
+
+      // 1. Draw Input Skew Triangle (Left of 8x8 Grid)
+      for (let r = 0; r < N; r++) {
+        const cy = GRID_Y0 + r * PE_DY + PE_H / 2;
+        const numRows = activeRowsCount();
+        const rawEntering = (curCycle < numRows) ? curCycle : -1;
+
+        // Left raw input label A[t, r]
+        const rawColor = (rawEntering >= 0) ? rowColor(rawEntering) : 'var(--muted-foreground)';
+        const rawLabel = (rawEntering >= 0) ? `A${rawEntering},${r}` : `r=${r}`;
+        out.push(`<rect x="10" y="${cy - 14}" width="66" height="28" rx="4" fill="var(--background)" stroke="${rawColor}" stroke-width="${rawEntering >= 0 ? 2 : 1}"/>`);
+        out.push(`<text x="43" y="${cy + 4}" text-anchor="middle" fill="${rawColor}" font-size="12" font-weight="700" font-family="monospace">${rawLabel}</text>`);
+
+        if (r === 0 || curMode === 'noskew') {
+          // Direct wire straight from raw input to PE[r, 0]
+          const strokeCol = (curMode === 'noskew' && r > 0) ? 'var(--error)' : (rawEntering >= 0 ? rowColor(rawEntering) : 'var(--border)');
+          out.push(`<line x1="76" y1="${cy}" x2="${GRID_X0}" y2="${cy}" stroke="${strokeCol}" stroke-width="${rawEntering >= 0 ? 2.4 : 1.3}" marker-end="url(#arr-h)"/>`);
+          if (r === 0) {
+            out.push(`<text x="240" y="${cy - 6}" text-anchor="middle" fill="var(--chart-1)" font-size="12" font-family="monospace">r=0: 0 级延迟 (直通进入 PE[0,0])</text>`);
+          } else if (curMode === 'noskew' && r === 1) {
+            out.push(`<text x="240" y="${cy - 6}" text-anchor="middle" fill="var(--error)" font-size="12" font-weight="700">⚠️ 无 Skew 直通：t=0 提前撞进空 PE!</text>`);
+          }
+        } else {
+          // Draw r DFF boxes right-aligned to GRID_X0
+          const firstDffX = GRID_X0 - r * SKEW_DX - 6;
+          out.push(`<line x1="76" y1="${cy}" x2="${firstDffX}" y2="${cy}" stroke="var(--border)" stroke-width="1.3"/>`);
+          for (let k = 1; k <= r; k++) {
+            const dx = firstDffX + (k - 1) * SKEW_DX;
+            const wi = getWaveRowAtSkewDFF(r, k, curCycle);
+            const active = wi >= 0;
+            const col = active ? rowColor(wi) : 'var(--card-border)';
+            const bg  = active ? 'var(--secondary)' : 'var(--background)';
+            const txt = active ? `A${wi},${r}` : `D${k}`;
+            out.push(`<rect x="${dx}" y="${cy - 14}" width="36" height="28" rx="4" fill="${bg}" stroke="${col}" stroke-width="${active ? 2 : 1.2}"/>`);
+            out.push(`<text x="${dx + 18}" y="${cy + 4}" text-anchor="middle" fill="${active ? 'var(--foreground)' : 'var(--muted-foreground)'}" font-size="12" font-family="monospace">${txt}</text>`);
+          }
+          // Wire from last skew DFF to PE[r,0]
+          const wiEnter = getWaveRowAtSkewDFF(r, r, curCycle);
+          out.push(`<line x1="${GRID_X0 - 12}" y1="${cy}" x2="${GRID_X0}" y2="${cy}" stroke="${wiEnter >= 0 ? rowColor(wiEnter) : 'var(--border)'}" stroke-width="${wiEnter >= 0 ? 2.4 : 1.3}"/>`);
+        }
+      }
+
+      // 2. Draw 8x8 PE Grid
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          const x = GRID_X0 + c * PE_DX;
+          const y = GRID_Y0 + r * PE_DY;
+          const wi = getWaveRowAtPE(r, c, curCycle);
+          const isAct = wi >= 0;
+          const isSel = (selectedPE.r === r && selectedPE.c === c);
+
+          let stroke = isAct ? rowColor(wi) : 'var(--card-border)';
+          if (curMode === 'noskew' && isAct && r > 0) stroke = 'var(--error)';
+          if (isSel) stroke = 'var(--foreground)';
+
+          const fill = isAct ? 'var(--secondary)' : 'var(--background)';
+          const sw   = (isAct || isSel) ? 2.3 : 1.2;
+
+          out.push(`<g class="cursor-pointer" onclick="selectPE(${r},${c})">`);
+          out.push(`<rect x="${x}" y="${y}" width="${PE_W}" height="${PE_H}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`);
+
+          // Top line inside PE: PE[r,c] & static weight W[r,c]
+          out.push(`<text x="${x + 7}" y="${y + 18}" fill="${isAct ? 'var(--foreground)' : 'var(--muted-foreground)'}" font-size="12" font-weight="700" font-family="monospace">P${r},${c}</text>`);
+          out.push(`<text x="${x + PE_W - 6}" y="${y + 18}" text-anchor="end" fill="var(--warning)" font-size="12" font-family="monospace">W${r},${c}</text>`);
+
+          // Bottom line inside PE: current MAC activity
+          if (isAct) {
+            const bad = (curMode === 'noskew' && r > 0);
+            const label = bad ? `错位! A${wi},${r}` : `+A${wi},${r}·W${r},${c}`;
+            out.push(`<text x="${x + PE_W/2}" y="${y + 39}" text-anchor="middle" fill="${bad ? 'var(--error)' : rowColor(wi)}" font-size="12" font-weight="700" font-family="monospace">${label}</text>`);
+          } else {
+            out.push(`<text x="${x + PE_W/2}" y="${y + 39}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-family="monospace">idle</text>`);
+          }
+          out.push(`</g>`);
+
+          // Horizontal wire to right neighbor PE[r, c+1]
+          if (c < N - 1) {
+            out.push(`<line x1="${x + PE_W}" y1="${y + PE_H/2}" x2="${x + PE_DX}" y2="${y + PE_H/2}" stroke="${isAct ? rowColor(wi) : 'var(--border)'}" stroke-width="${isAct ? 2 : 1.1}"/>`);
+          }
+          // Vertical psum wire to bottom neighbor PE[r+1, c]
+          if (r < N - 1) {
+            out.push(`<line x1="${x + PE_W/2}" y1="${y + PE_H}" x2="${x + PE_W/2}" y2="${y + PE_DY}" stroke="${isAct ? 'var(--chart-2)' : 'var(--border)'}" stroke-width="${isAct ? 2 : 1.1}"/>`);
+          }
+        }
+      }
+
+      // 3. Draw Output Deskew Inverted Triangle (Below 8x8 Grid)
+      out.push(`<text x="195" y="${DESKEW_Y0 + 36}" text-anchor="middle" fill="var(--chart-3)" font-size="13" font-weight="700">③ 倒三角输出拉齐缓冲</text>`);
+      out.push(`<text x="195" y="${DESKEW_Y0 + 58}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">(Output Deskew)</text>`);
+      out.push(`<text x="195" y="${DESKEW_Y0 + 82}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">第 c 列串联 (7 - c) 个 32b DFF</text>`);
+      out.push(`<text x="195" y="${DESKEW_Y0 + 104}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">Col 0 最早算完(t=8) → 等 7 拍</text>`);
+      out.push(`<text x="195" y="${DESKEW_Y0 + 126}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">Col 7 最晚算完(t=15) → 等 0 拍</text>`);
+      out.push(`<text x="195" y="${DESKEW_Y0 + 150}" text-anchor="middle" fill="var(--chart-2)" font-size="12" font-weight="700">⇒ 全部 8 列在 t=15 同时抵达底线!</text>`);
+
+      for (let c = 0; c < N; c++) {
+        const cx = GRID_X0 + c * PE_DX + PE_W / 2;
+        const stages = (curMode === 'noskew') ? 0 : (N - 1 - c);
+        const gridBotY = GRID_Y0 + (N - 1) * PE_DY + PE_H;
+
+        if (stages === 0) {
+          const wi = getAlignedBusRow(c, curCycle);
+          out.push(`<line x1="${cx}" y1="${gridBotY}" x2="${cx}" y2="${OUT_Y}" stroke="${wi >= 0 ? rowColor(wi) : 'var(--border)'}" stroke-width="${wi >= 0 ? 2.5 : 1.3}"/>`);
+          if (c === N - 1 && curMode !== 'noskew') {
+            out.push(`<text x="${cx}" y="${DESKEW_Y0 + 115}" text-anchor="middle" fill="var(--chart-3)" font-size="12" font-family="monospace">0 级延迟</text>`);
+            out.push(`<text x="${cx}" y="${DESKEW_Y0 + 133}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">(直通)</text>`);
+          }
+        } else {
+          out.push(`<line x1="${cx}" y1="${gridBotY}" x2="${cx}" y2="${DESKEW_Y0}" stroke="var(--border)" stroke-width="1.3"/>`);
+          let lastY = DESKEW_Y0;
+          for (let d = 1; d <= stages; d++) {
+            const dy = DESKEW_Y0 + (d - 1) * DESKEW_DY;
+            const wi = getWaveRowAtDeskewDFF(c, d, curCycle);
+            const act = wi >= 0;
+            const col = act ? rowColor(wi) : 'var(--card-border)';
+            const bg  = act ? 'var(--secondary)' : 'var(--background)';
+            const lbl = act ? `C${wi},${c}` : `Wait${d}`;
+            out.push(`<rect x="${cx - 34}" y="${dy}" width="68" height="28" rx="4" fill="${bg}" stroke="${col}" stroke-width="${act ? 2 : 1.2}"/>`);
+            out.push(`<text x="${cx}" y="${dy + 18}" text-anchor="middle" fill="${act ? 'var(--foreground)' : 'var(--muted-foreground)'}" font-size="12" font-family="monospace">${lbl}</text>`);
+            lastY = dy + 28;
+          }
+          const wiOut = getAlignedBusRow(c, curCycle);
+          out.push(`<line x1="${cx}" y1="${lastY}" x2="${cx}" y2="${OUT_Y}" stroke="${wiOut >= 0 ? rowColor(wiOut) : 'var(--border)'}" stroke-width="${wiOut >= 0 ? 2.5 : 1.3}"/>`);
+        }
+      }
+
+      // 4. Final Aligned 8-Column Output Row (t = 15 deskewed -> t = 16 quantized 64-bit out_row_o)
+      const allAlignedRow = (curMode !== 'noskew') ? getAlignedBusRow(0, curCycle) : -1;
+      const barStroke = (allAlignedRow >= 0) ? 'var(--chart-2)' : 'var(--border)';
+      out.push(`<rect x="${GRID_X0 - 10}" y="${OUT_Y}" width="${N * PE_DX - 2}" height="58" rx="8" fill="var(--background)" stroke="${barStroke}" stroke-width="${allAlignedRow >= 0 ? 2.5 : 1.5}"/>`);
+      out.push(`<text x="195" y="${OUT_Y + 24}" text-anchor="middle" fill="var(--foreground)" font-size="13" font-weight="700">④ 对齐出口 &amp; 量化打包</text>`);
+      out.push(`<text x="195" y="${OUT_Y + 44}" text-anchor="middle" fill="var(--muted-foreground)" font-size="12" font-family="monospace">t=15 对齐 → t=16 输出 64b</text>`);
+
+      for (let c = 0; c < N; c++) {
+        const cx = GRID_X0 + c * PE_DX + PE_W / 2;
+        const wi = getAlignedBusRow(c, curCycle);
+        const ok = (wi >= 0 && curMode !== 'noskew');
+        const badPop = (wi >= 0 && curMode === 'noskew');
+        const col = ok ? rowColor(wi) : (badPop ? 'var(--error)' : 'var(--card-border)');
+        const txt = ok ? `C${wi},${c} ✓` : (badPop ? `错C${wi},${c}` : `lane ${c}`);
+        out.push(`<rect x="${cx - 38}" y="${OUT_Y + 11}" width="76" height="36" rx="5" fill="${(ok || badPop) ? 'var(--secondary)' : 'var(--card)'}" stroke="${col}" stroke-width="${(ok || badPop) ? 2.2 : 1.2}"/>`);
+        out.push(`<text x="${cx}" y="${OUT_Y + 34}" text-anchor="middle" fill="${(ok || badPop) ? 'var(--foreground)' : 'var(--muted-foreground)'}" font-size="12" font-weight="700" font-family="monospace">${txt}</text>`);
+      }
+
+      svg.innerHTML = out.join('');
+    }
+
+    function updateNarrative() {
+      const box = document.getElementById('narrative-box');
+      const t = curCycle;
+
+      if (curMode === 'noskew') {
+        box.className = 'text-xs px-3 py-2 rounded-lg bg-[var(--secondary)] border-l-4 border-[var(--error)] leading-relaxed';
+        box.innerHTML = `<strong>⚠️ 反例模式（去掉左三角 Skew，在 t=0 同时把 A0,0..A0,7 塞进第 0 列）：</strong>看第 0 列！在 <code>t=0</code> 时，<code>PE[1,0]</code> 提前吃进了 <code>A0,1</code>，但此时上方的 <code>PE[0,0]</code> 还没把 <code>A0,0·W0,0</code> 传下来（上方输入还是 0），导致 <code>A0,1·W1,0</code> 根本没和 <code>A0,0·W0,0</code> 相加！而且底部每列在不同拍零散吐出错误数据，彻底无法拼成一行输出。<strong>这就是为什么硬件必须有左三角 Skew 和下三角 Deskew！</strong>`;
+        return;
+      }
+
+      box.className = 'text-xs px-3 py-2 rounded-lg bg-[var(--secondary)] border-l-4 border-[var(--primary)] leading-relaxed';
+      if (t === 0) {
+        box.innerHTML = `<strong>第 t = 0 拍（波前刚进入左上角）：</strong>第 0 行激活向量 <code>[A0,0 .. A0,7]</code> 同时到达左端端口。只有 <strong>Row 0</strong> 是 0 级延迟直通进入 <code>PE[0,0]</code> 开始算第一项 <code>A0,0·W0,0</code>；而 <code>A0,1..A0,7</code> 全部进入左侧 Skew 触发器排队等待！`;
+      } else if (t >= 1 && t <= 7) {
+        box.innerHTML = `<strong>第 t = ${t} 拍（斜向脉冲波前 / 推进中）：</strong>注意看网格里的<strong>斜对角高亮线（满足 r + c = ${t}）</strong>！在第 0 列，<code>PE[0,0]..PE[${t-1},0]</code> 累加出的部分和刚好流到 <code>PE[${t},0]</code>，与此同时左侧 Skew 寄存了 ${t} 拍的 <code>A0,${t}</code> <strong>分秒不差在同一拍撞进 <code>PE[${t},0]</code></strong>！同时 <code>A0,0</code> 已经向右传到了第 ${t} 列 <code>PE[0,${t}]</code>。`;
+      } else if (t >= 8 && t <= 14) {
+        const doneCol = t - 8;
+        box.innerHTML = `<strong>第 t = ${t} 拍（左侧列陆续算完，进入底部倒三角 Deskew 等待）：</strong>第 0..${doneCol} 列最底部的 PE 已经算完完整的 8 项累加内积 <code>C0,0..C0,${doneCol}</code>！但右边第 ${doneCol+1}..7 列还没算完，所以先算完的列进入底部 <strong>Deskew 触发器</strong>排队等候。`;
+      } else if (t === 15) {
+        box.innerHTML = `<strong>🎯 第 t = 15 拍（全阵列最精彩瞬间 —— 8 列结果同时抵达底线对齐！）：</strong>最慢的第 7 列 <code>PE[7,7]</code> 刚刚算完 <code>C0,7</code>（0 级等待直通到底线），而最早在 t=8 算完的第 0 列 <code>C0,0</code> 刚好走完 7 级 Deskew 触发器（8 + 7 = 15）！<strong>一整行 8 个 32位结果 [C0,0 .. C0,7] 在同一拍完美排成一条水平线！</strong>`;
+      } else if (t === 16) {
+        box.innerHTML = `<strong>✅ 第 t = 16 拍（量化打包输出）：</strong>上一拍对齐的 8 个 INT32 结果并行通过 ReLU、算术右移与 INT8 饱和截断，在这一拍锁存进输出寄存器 <code>out_row_o[63:0]</code>（<code>out_valid_o = 1</code>），一次性整字写入输出异步 FIFO！`;
+      } else {
+        box.innerHTML = `<strong>第 t = ${t} 拍（流水排空完成）：</strong>单行波前已全部流出阵列。你可以点击上方切换到<strong>“② 连续满流水”</strong>模式，观察连续多行矩阵像海浪一样铺满全部 64 个 PE 的真实高吞吐状态！`;
+      }
+    }
+
+    function selectPE(r, c) {
+      selectedPE = { r, c };
+      renderSVG();
+      const insp = document.getElementById('pe-inspector');
+      const wi = getWaveRowAtPE(r, c, curCycle);
+      if (wi < 0) {
+        insp.innerHTML = `<span>🔍 <strong>当前选中 PE[${r},${c}]（驻留权重 W${r},${c}）：</strong>在 <code>t = ${curCycle}</code> 拍处于空闲。第 0 行波前到达它的精确时刻是 <code>t = r + c = ${r} + ${c} = ${r+c}</code> 拍（点击滑块拖到 t=${r+c} 即可看到它点亮！）。</span><span class="font-mono text-[var(--warning)]">驻留权重: W[${r},${c}]</span>`;
+      } else if (curMode === 'noskew' && r > 0) {
+        insp.innerHTML = `<span class="text-[var(--error)]">❌ <strong>PE[${r},${c}] 在无 Skew 错误模式下（t = ${curCycle}）：</strong>收到了 <code>A${wi},${r}</code>，但上方传下来的部分和不是同一行的前 ${r} 项之和，时空错位导致乘加结果作废！</span>`;
+      } else {
+        let terms = [];
+        for (let k = 0; k <= r; k++) terms.push(`A${wi},${k}·W${k},${c}`);
+        insp.innerHTML = `<span>🔍 <strong>当前选中 PE[${r},${c}]（t = ${curCycle} 正在激活计算！）：</strong>左边刚刚传入 <code>act_in = A${wi},${r}</code>，上方刚刚传入前 ${r} 项累加和，本拍完成计算：<code class="text-[var(--chart-2)] font-bold">psum_out &lt;= ${terms.join(' + ')}</code>（下一拍向下传给 ${r < 7 ? `PE[${r+1},${c}]` : `Col ${c} 底部 Deskew 出口`}）。</span>`;
+      }
+    }
+
+    function setCycle(c) {
+      curCycle = Math.max(0, Math.min(18, c));
+      document.getElementById('cycle-slider').value = curCycle;
+      document.getElementById('cycle-badge').textContent = `t = ${curCycle}`;
+      renderSVG();
+      updateNarrative();
+      selectPE(selectedPE.r, selectedPE.c);
+    }
+
+    function stepCycle(delta) {
+      setCycle((curCycle + delta + 19) % 19);
+    }
+
+    function setMode(m) {
+      curMode = m;
+      const map = {
+        single: 'px-2.5 py-1.5 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)]',
+        stream: 'px-2.5 py-1.5 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)]',
+        noskew: 'px-2.5 py-1.5 rounded font-medium bg-[var(--error)] text-white'
+      };
+      const idle = 'px-2.5 py-1.5 rounded font-medium bg-[var(--background)] text-[var(--muted-foreground)] border border-[var(--border)]';
+      const idleErr = 'px-2.5 py-1.5 rounded font-medium bg-[var(--background)] text-[var(--error)] border border-[var(--error)]';
+
+      document.getElementById('mode-single').className = (m === 'single') ? map.single : idle;
+      document.getElementById('mode-stream').className = (m === 'stream') ? map.stream : idle;
+      document.getElementById('mode-noskew').className = (m === 'noskew') ? map.noskew : idleErr;
+
+      if (m === 'noskew') setCycle(1);
+      else setCycle(curCycle);
+    }
+
+    function togglePlay() {
+      const btn = document.getElementById('btn-play');
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+        btn.textContent = '▶ 自动播放';
+      } else {
+        btn.textContent = '⏸ 暂停';
+        playTimer = setInterval(() => {
+          stepCycle(1);
+        }, 850);
+      }
+    }
+
+    // Initial render at t = 1 so diagonal wavefront is immediately visible
+    setCycle(1);
+  </script>
+</body>
+</html>

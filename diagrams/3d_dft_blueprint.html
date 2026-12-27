@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0b0f17;
+      --content: #0f1623;
+      --card: #131c2b;
+      --sidebar: #0f1623;
+      --card-border: #223049;
+      --border: #263550;
+      --foreground: #e6edf7;
+      --muted-foreground: #8fa1bc;
+      --placeholder: #64748b;
+      --code-foreground: #f8fafc;
+      --primary: #2dd4bf;
+      --primary-foreground: #06221f;
+      --secondary: #1a263a;
+      --secondary-foreground: #dbe7f5;
+      --accent: #38bdf8;
+      --link: #38bdf8;
+      --success: #34d399;
+      --warning: #fbbf24;
+      --error: #fb7185;
+      --chart-1: #38bdf8;
+      --chart-2: #34d399;
+      --chart-3: #a78bfa;
+      --chart-4: #f472b6;
+      --chart-5: #fb923c;
+      --chart-6: #facc15;
+    }
+    body {
+      background-color: var(--background) !important;
+      color: var(--foreground) !important;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen p-4 sm:p-6">
+  <nav class="max-w-[1380px] mx-auto mb-3 px-3 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+    <span class="font-mono font-bold text-[var(--primary)]">systolic-ai-accel / diagrams</span>
+    <div class="flex flex-wrap items-center gap-2">
+      <a href="./index.html" class="px-2 py-1 rounded bg-[var(--secondary)] hover:opacity-90">目录首页</a>
+      <a href="./systolic_visual_atlas.html" class="px-2 py-1 rounded bg-[var(--secondary)] hover:opacity-90">① 整芯片总图 + 9模块全景</a>
+      <a href="./systolic_8x8_array_diagram.html" class="px-2 py-1 rounded bg-[var(--secondary)] hover:opacity-90">② 8×8 脉动阵列逐拍图解</a>
+      <a href="./3d_dft_blueprint.html" class="px-2 py-1 rounded bg-[var(--secondary)] hover:opacity-90">③ 3D-IC &amp; DFT 规划布局图</a>
+    </div>
+  </nav>
+  <div class="max-w-[1100px] mx-auto rounded-xl bg-[var(--card)] border border-[var(--border)] p-4 sm:p-6">
+  <div class="py-1.5 space-y-2.5 min-w-0">
+    <!-- Single compact toggle bar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--card-border)]">
+      <div class="flex items-center gap-1 overflow-x-auto whitespace-nowrap text-xs" role="tablist">
+        <button id="tab-stack" onclick="switchView('stack')" class="px-2.5 py-1 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)] transition">
+          1. 3D 堆叠与 IEEE 1838 截面
+        </button>
+        <button id="tab-floorplan" onclick="switchView('floorplan')" class="px-2.5 py-1 rounded font-medium bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--card-border)] transition">
+          2. Die 物理版图 Floorplan
+        </button>
+        <button id="tab-roadmap" onclick="switchView('roadmap')" class="px-2.5 py-1 rounded font-medium bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--card-border)] transition">
+          3. 科研与项目演进路线
+        </button>
+      </div>
+      <span id="caption" class="text-xs text-[var(--muted-foreground)]">点击图中模块查看 DFT / 3D 关键设计点</span>
+    </div>
+
+    <!-- View 1: 3D Stack & IEEE 1838 Cross-Section -->
+    <div id="view-stack" class="w-full overflow-x-auto">
+      <svg viewBox="0 0 760 285" class="w-full min-w-[600px] h-auto select-none">
+        <!-- Top Die: Die 1 (Memory / SRAM Die) -->
+        <rect x="70" y="10" width="620" height="82" rx="8" fill="var(--card)" stroke="var(--chart-2)" stroke-width="2"/>
+        <text x="86" y="30" fill="var(--foreground)" font-size="13" font-weight="700">Top Die (Die 1): Weight &amp; Activation SRAM Die (Known-Good-Die / Pre-bond KGD)</text>
+
+        <g class="cursor-pointer" onclick="showInfo('Top Die Secondary DWR + 3D-TLR：遵循 IEEE 1838 标准，包裹 Die 1 边界，支持 Pre-bond 独立晶圆测试与 Post-bond 栈内隔离/旁路（Elevator Mode）。')">
+          <rect x="86" y="40" width="175" height="40" rx="5" fill="var(--background)" stroke="var(--chart-2)" stroke-width="1.5"/>
+          <text x="173" y="57" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">IEEE 1838 DWR + SCM</text>
+          <text x="173" y="73" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">Die Wrapper &amp; 3D-TLR</text>
+        </g>
+
+        <g class="cursor-pointer" onclick="showInfo('Multi-Bank 3D SRAM + MBIST + BISR：大容量权重/激活多 Bank SRAM，配 IEEE 1687 IJTAG 挂载的 MBIST 与冗余行/列自修复（BISR），解决 3D 堆叠良率损失。')">
+          <rect x="275" y="40" width="235" height="40" rx="5" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.5"/>
+          <text x="392" y="57" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Multi-Bank 3D SRAM Array</text>
+          <text x="392" y="73" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">MBIST + Redundancy BISR</text>
+        </g>
+
+        <g class="cursor-pointer" onclick="showInfo('FPP (Flexible Parallel Port) + Thermal Sensor：利用高密度 TSV 组成多通道并行测试高速总线，把 Top Die 压缩扫描通道垂直下传；内置热传感器监控测试功耗热点。')">
+          <rect x="524" y="40" width="150" height="40" rx="5" fill="var(--background)" stroke="var(--chart-4)" stroke-width="1.5"/>
+          <text x="599" y="57" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">1838 FPP + Thermal</text>
+          <text x="599" y="73" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">宽并行测试总线/测温</text>
+        </g>
+
+        <!-- Middle Layer: TSV / Micro-bump / Hybrid Bonding Interconnect -->
+        <g class="cursor-pointer" onclick="showInfo('TSV / Hybrid Bonding 垂直互连层：核心研究切入点！覆盖 Open/Short/Void 阻性开路与小延迟缺陷（SDD）建模、Ring-Oscillator/TDC 在线延迟检测、以及 N:M 冗余 TSV 路由修复。')">
+          <rect x="110" y="99" width="540" height="50" rx="6" fill="var(--secondary)" stroke="var(--warning)" stroke-dasharray="5,3" stroke-width="1.5"/>
+          <!-- Vertical TSV pillars -->
+          <line x1="145" y1="92" x2="145" y2="156" stroke="var(--warning)" stroke-width="4"/>
+          <line x1="185" y1="92" x2="185" y2="156" stroke="var(--warning)" stroke-width="4"/>
+          <line x1="330" y1="92" x2="330" y2="156" stroke="var(--chart-1)" stroke-width="4"/>
+          <line x1="370" y1="92" x2="370" y2="156" stroke="var(--chart-1)" stroke-width="4"/>
+          <line x1="410" y1="92" x2="410" y2="156" stroke="var(--chart-1)" stroke-width="4"/>
+          <line x1="575" y1="92" x2="575" y2="156" stroke="var(--chart-4)" stroke-width="4"/>
+          <line x1="615" y1="92" x2="615" y2="156" stroke="var(--chart-4)" stroke-width="4"/>
+          <rect x="208" y="107" width="344" height="34" rx="4" fill="var(--card)" stroke="var(--card-border)"/>
+          <text x="380" y="123" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="700">TSV / Hybrid-Bonding 阵列 + TSV-BIST &amp; 冗余修复 Mux</text>
+          <text x="380" y="137" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">SCM 串行控制柱 | 功能数据柱 | FPP 并行扫描柱 + Spare TSVs</text>
+        </g>
+
+        <!-- Bottom Die: Die 0 (Logic / Systolic Compute Die) -->
+        <rect x="70" y="156" width="620" height="88" rx="8" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/>
+        <text x="86" y="176" fill="var(--foreground)" font-size="13" font-weight="700">Bottom Die (Die 0): Compute Die — 基于你现有的 systolic-ai-accel 扩展</text>
+
+        <g class="cursor-pointer" onclick="showInfo('IEEE 1149.1 PTAP + 1838 SCM Master：全栈唯一外部测试入口，管理 Pre-bond（单 Die）、Mid-bond（部分堆叠）与 Post-bond（整栈联合 + Die 间互连 Extest）测试模式切换。')">
+          <rect x="86" y="186" width="175" height="44" rx="5" fill="var(--background)" stroke="var(--primary)" stroke-width="1.5"/>
+          <text x="173" y="204" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">PTAP + 1838 DWR/SCM</text>
+          <text x="173" y="221" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">主控 TAP &amp; 栈层配置</text>
+        </g>
+
+        <g class="cursor-pointer" onclick="showInfo('8×8 INT8 Systolic Core + EDT 压缩扫描：复用你刚写好的 PE 网格、ICG 与 reset_sync，在 Phase 4 插入多条平衡 Scan Chains + EDT 解压/MISR 压缩 + X-masking。')">
+          <rect x="275" y="186" width="235" height="44" rx="5" fill="var(--background)" stroke="var(--chart-3)" stroke-width="1.5"/>
+          <text x="392" y="204" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">8×8 Systolic Core + ICG</text>
+          <text x="392" y="221" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">Full-Scan + EDT / LOC At-Speed</text>
+        </g>
+
+        <g class="cursor-pointer" onclick="showInfo('Power/Thermal-Aware Test Scheduler：3D 堆叠散热困难（Bottom Die 热量叠加到 Top Die），通过分时激活 PE 子块 ICG 控制 Capture 峰值 IR-Drop 与测试温升。')">
+          <rect x="524" y="186" width="150" height="44" rx="5" fill="var(--background)" stroke="var(--chart-5)" stroke-width="1.5"/>
+          <text x="599" y="204" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Low-Power Test Ctrl</text>
+          <text x="599" y="221" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">ICG 分区防 IR-Drop/过热</text>
+        </g>
+
+        <!-- Package Substrate / C4 Bumps / ATE Probe -->
+        <rect x="140" y="254" width="480" height="24" rx="4" fill="var(--secondary)" stroke="var(--border)"/>
+        <text x="380" y="270" text-anchor="middle" fill="var(--foreground)" font-size="12">Package Substrate / C4 Bumps ──► 外部 ATE 探针 (JTAG + 高速 FPP 测试通道)</text>
+      </svg>
+    </div>
+
+    <!-- View 2: Physical Die Floorplan Layout -->
+    <div id="view-floorplan" class="hidden w-full overflow-x-auto">
+      <svg viewBox="0 0 760 285" class="w-full min-w-[600px] h-auto select-none">
+        <!-- Left: Die 0 Compute Floorplan -->
+        <rect x="20" y="8" width="350" height="268" rx="8" fill="var(--card)" stroke="var(--primary)" stroke-width="2"/>
+        <text x="34" y="28" fill="var(--foreground)" font-size="13" font-weight="700">Die 0 俯视版图 (Compute Die Floorplan)</text>
+
+        <!-- DWR Boundary Ring -->
+        <rect x="34" y="38" width="322" height="224" rx="5" fill="none" stroke="var(--chart-2)" stroke-dasharray="6,3" stroke-width="2"/>
+        <text x="195" y="52" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">IEEE 1838 DWR 边界扫描隔离环 + I/O Pad Ring</text>
+
+        <!-- Systolic Array Core -->
+        <g class="cursor-pointer" onclick="showInfo('8×8 PE 阵列版图区：计算密度与热流密度最高区域，需在中心布置片上热传感器（RO Thermal Sensor），并将扫描链按物理相邻聚类（Physical-Aware Scan Stitching）以降低绕线拥塞。')">
+          <rect x="48" y="62" width="182" height="132" rx="4" fill="var(--background)" stroke="var(--chart-3)" stroke-width="1.5"/>
+          <text x="139" y="84" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">8×8 INT8 Systolic Array</text>
+          <text x="139" y="102" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">物理聚类平衡扫描链 ×8</text>
+          <text x="139" y="120" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">分区 ICG 时钟树主干</text>
+          <rect x="104" y="136" width="70" height="24" rx="3" fill="var(--secondary)" stroke="var(--error)"/>
+          <text x="139" y="152" text-anchor="middle" fill="var(--foreground)" font-size="12">热点测温点</text>
+        </g>
+
+        <!-- TSV Bank + KOZ on Die 0 -->
+        <g class="cursor-pointer" onclick="showInfo('TSV 阵列 + Keep-Out Zone (KOZ)：TSV 周围存在热机械应力区（KOZ），禁止摆放标准单元；周围紧贴布置 DWR 3D 边界寄存器、TSV-BIST 收发器与 Spare TSV 修复交叉开关。')">
+          <rect x="240" y="62" width="102" height="132" rx="4" fill="var(--secondary)" stroke="var(--warning)" stroke-width="1.5"/>
+          <text x="291" y="82" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">TSV Array</text>
+          <text x="291" y="98" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">(+ KOZ 禁布区)</text>
+          <circle cx="264" cy="120" r="6" fill="var(--warning)"/>
+          <circle cx="291" cy="120" r="6" fill="var(--warning)"/>
+          <circle cx="318" cy="120" r="6" fill="var(--warning)"/>
+          <circle cx="264" cy="145" r="6" fill="var(--warning)"/>
+          <circle cx="291" cy="145" r="6" fill="var(--warning)"/>
+          <circle cx="318" cy="145" r="6" fill="var(--chart-4)"/>
+          <text x="291" y="176" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">黄:功能 蓝:Spare</text>
+        </g>
+
+        <!-- Bottom Peripheral Strip on Die 0 -->
+        <rect x="48" y="204" width="140" height="46" rx="4" fill="var(--background)" stroke="var(--primary)" stroke-width="1.5"/>
+        <text x="118" y="224" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">AXI-Lite / Async FIFO</text>
+        <text x="118" y="240" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">Local Ping-Pong Buffer</text>
+
+        <rect x="198" y="204" width="144" height="46" rx="4" fill="var(--background)" stroke="var(--chart-4)" stroke-width="1.5"/>
+        <text x="270" y="224" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">PTAP + EDT + TSV-BIST</text>
+        <text x="270" y="240" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">1838 SCM &amp; FPP 主控</text>
+
+        <!-- Right: Die 1 Memory Floorplan -->
+        <rect x="390" y="8" width="350" height="268" rx="8" fill="var(--card)" stroke="var(--chart-2)" stroke-width="2"/>
+        <text x="404" y="28" fill="var(--foreground)" font-size="13" font-weight="700">Die 1 俯视版图 (3D SRAM Die — 垂直对齐 TSV)</text>
+
+        <rect x="404" y="38" width="322" height="224" rx="5" fill="none" stroke="var(--chart-2)" stroke-dasharray="6,3" stroke-width="2"/>
+        <text x="565" y="52" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">Secondary DWR + Pre-bond Probe Pads (微探针焊盘)</text>
+
+        <!-- SRAM Banks -->
+        <rect x="418" y="62" width="88" height="62" rx="4" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.5"/>
+        <text x="462" y="90" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">SRAM B0</text>
+        <text x="462" y="108" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">+ Spare Rows</text>
+
+        <rect x="514" y="62" width="88" height="62" rx="4" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.5"/>
+        <text x="558" y="90" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">SRAM B1</text>
+        <text x="558" y="108" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">+ Spare Rows</text>
+
+        <rect x="418" y="132" width="88" height="62" rx="4" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.5"/>
+        <text x="462" y="160" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">SRAM B2</text>
+        <text x="462" y="178" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">INT32 Accum</text>
+
+        <rect x="514" y="132" width="88" height="62" rx="4" fill="var(--background)" stroke="var(--chart-1)" stroke-width="1.5"/>
+        <text x="558" y="160" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">SRAM B3</text>
+        <text x="558" y="178" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">INT32 Accum</text>
+
+        <!-- Aligned TSV Landing Zone on Die 1 -->
+        <rect x="610" y="62" width="102" height="132" rx="4" fill="var(--secondary)" stroke="var(--warning)" stroke-width="1.5"/>
+        <text x="661" y="82" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">Aligned TSV</text>
+        <text x="661" y="98" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">Landing Pads</text>
+        <circle cx="634" cy="120" r="6" fill="var(--warning)"/>
+        <circle cx="661" cy="120" r="6" fill="var(--warning)"/>
+        <circle cx="688" cy="120" r="6" fill="var(--warning)"/>
+        <circle cx="634" cy="145" r="6" fill="var(--warning)"/>
+        <circle cx="661" cy="145" r="6" fill="var(--warning)"/>
+        <circle cx="688" cy="145" r="6" fill="var(--chart-4)"/>
+        <text x="661" y="176" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">与 Die 0 镜像对齐</text>
+
+        <rect x="418" y="204" width="294" height="46" rx="4" fill="var(--background)" stroke="var(--chart-4)" stroke-width="1.5"/>
+        <text x="565" y="224" text-anchor="middle" fill="var(--foreground)" font-size="12" font-weight="600">IJTAG (IEEE 1687) MBIST + BISR + 1838 3D-TLR Slave</text>
+        <text x="565" y="240" text-anchor="middle" fill="var(--muted-foreground)" font-size="12">支持 Pre-bond 晶圆自检 &amp; Post-bond 经 FPP 高速回传诊断数据</text>
+      </svg>
+    </div>
+
+    <!-- View 3: Research & Portfolio Roadmap -->
+    <div id="view-roadmap" class="hidden grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+      <div class="p-2.5 rounded border border-[var(--primary)] bg-[var(--card)] space-y-1">
+        <div class="font-bold text-[var(--foreground)]">Stage 0 · 2D 基准核 (当前)</div>
+        <div class="text-[var(--muted-foreground)]">已完成 `systolic-ai-accel` Phase 1 RTL（ICG、reset_sync、SRAM DFT bypass）。跑通 55nm 2D Scan + ATPG (&gt;98%) 作为论文 Baseline。</div>
+      </div>
+      <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--card)] space-y-1">
+        <div class="font-bold text-[var(--foreground)]">Stage 1 · IEEE 1838 架构化</div>
+        <div class="text-[var(--muted-foreground)]">拆分为 Compute Die + SRAM Die；用 RTL 实现 **3D-TLR、SCM、DWR 与 FPP**，验证 Pre-bond / Mid-bond / Post-bond 三阶段测试切换。</div>
+      </div>
+      <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--card)] space-y-1">
+        <div class="font-bold text-[var(--foreground)]">Stage 2 · TSV 故障与自修复</div>
+        <div class="text-[var(--muted-foreground)]">针对 TSV/Hybrid Bonding 阻性开路、桥接与小延迟缺陷（SDD），设计在线 **TSV-BIST + Spare TSV 冗余重路由**，评估面积与良率收益。</div>
+      </div>
+      <div class="p-2.5 rounded border border-[var(--card-border)] bg-[var(--card)] space-y-1">
+        <div class="font-bold text-[var(--foreground)]">Stage 3 · 3D 热/功耗感知测试</div>
+        <div class="text-[var(--muted-foreground)]">利用脉动阵列分区 ICG + FPP 带宽分配，研究 **3D 热约束与峰值 IR-Drop 下的测试调度 / X-filling 优化**（核心发论文点：ITC/DATE/TCAD）。</div>
+      </div>
+    </div>
+
+    <!-- Single-line interactive detail bar -->
+    <div id="info-bar" class="text-xs px-2.5 py-1.5 rounded bg-[var(--card)] border border-[var(--card-border)] text-[var(--muted-foreground)]">
+      提示：你刚完成的 `systolic-ai-accel` 天然是极佳的 3D-DFT 实验载体（Compute Die 高功耗密度 + Top Die 大容量权重 SRAM + 高密度垂直 TSV 总线）。
+    </div>
+  </div>
+
+  <script>
+    function switchView(view) {
+      const views = ['stack', 'floorplan', 'roadmap'];
+      views.forEach(v => {
+        document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
+        const btn = document.getElementById('tab-' + v);
+        if (v === view) {
+          btn.className = 'px-2.5 py-1 rounded font-medium bg-[var(--primary)] text-[var(--primary-foreground)] transition';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded font-medium bg-[var(--card)] text-[var(--muted-foreground)] border border-[var(--card-border)] transition';
+        }
+      });
+    }
+    function showInfo(text) {
+      const bar = document.getElementById('info-bar');
+      bar.textContent = text;
+      bar.className = 'text-xs px-2.5 py-1.5 rounded bg-[var(--card)] border border-[var(--primary)] text-[var(--foreground)]';
+    }
+  </script>
+  </div>
+</body>
+</html>
