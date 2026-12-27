@@ -307,15 +307,21 @@ module axi_lite_ctrl #(
     assign irq_done_o = status_done_q && irq_done_en_q;
 
     // -------------------------------------------------------------------------
-    // CDC: bus_clk -> core_clk (start toggle, icg_en, and registered ICG wake)
-    // Quasi-static config registers (mode, relu_en, num_rows, quant) are stable
-    // before CTRL.start is written and captured by the core on start_pulse.
+    // CDC: bus_clk -> core_clk (start toggle, icg_en, registered ICG wake, and
+    // pulse-qualified shadow registers for quasi-static configuration signals)
     // -------------------------------------------------------------------------
-    logic [2:0] start_sync_core_q;
-    logic [1:0] icg_en_sync_core_q;
-    logic       start_raw_pulse_core;
-    logic       start_pulse_dly_q;
-    logic       icg_wake_en_q;
+    logic [2:0]        start_sync_core_q;
+    logic [1:0]        icg_en_sync_core_q;
+    logic              start_raw_pulse_core;
+    logic              start_pulse_dly_q;
+    logic              icg_wake_en_q;
+
+    // Core-domain shadow configuration registers (sampled cleanly on start_raw_pulse_core)
+    logic              core_mode_q;
+    logic              core_relu_en_q;
+    logic [7:0]        core_num_rows_q;
+    logic [4:0]        core_right_shift_q;
+    logic signed [7:0] core_zero_point_q;
 
     assign start_raw_pulse_core = start_sync_core_q[2] ^ start_sync_core_q[1];
 
@@ -325,12 +331,27 @@ module axi_lite_ctrl #(
             icg_en_sync_core_q <= 2'b11;
             start_pulse_dly_q  <= 1'b0;
             icg_wake_en_q      <= 1'b1;
+            core_mode_q        <= 1'b0;
+            core_relu_en_q     <= 1'b0;
+            core_num_rows_q    <= 8'd8;
+            core_right_shift_q <= 5'd0;
+            core_zero_point_q  <= 8'sd0;
         end else begin
             start_sync_core_q  <= {start_sync_core_q[1:0], start_tog_bus_q};
             icg_en_sync_core_q <= {icg_en_sync_core_q[0], ctrl_icg_en_q};
 
-            // Delay start pulse by 1 core_clk cycle so gclk_core is guaranteed
-            // enabled before pingpong_sram_ctrl samples start_pulse_o.
+            // Sample quasi-static bus_clk CSRs once start toggle has crossed 2-FF sync
+            // (1 cycle before start_pulse_dly_q launches the core FSM)
+            if (start_raw_pulse_core) begin
+                core_mode_q        <= ctrl_mode_q;
+                core_relu_en_q     <= ctrl_relu_en_q;
+                core_num_rows_q    <= cfg_num_rows_q;
+                core_right_shift_q <= cfg_right_shift_q;
+                core_zero_point_q  <= $signed(cfg_zero_point_q);
+            end
+
+            // Delay start pulse by 1 core_clk cycle so gclk_core and core_cfg_*_q
+            // are guaranteed ready before pingpong_sram_ctrl samples start_pulse_o.
             start_pulse_dly_q  <= start_raw_pulse_core;
 
             // Registered ICG enable (setup-safe, wakes core on start or FIFO data)
@@ -344,11 +365,11 @@ module axi_lite_ctrl #(
 
     assign core_icg_wake_en_o = icg_wake_en_q;
     assign core_start_pulse_o = start_pulse_dly_q;
-    assign core_mode_o        = ctrl_mode_q;
-    assign core_relu_en_o     = ctrl_relu_en_q;
-    assign core_num_rows_o    = cfg_num_rows_q;
-    assign core_right_shift_o = cfg_right_shift_q;
-    assign core_zero_point_o  = $signed(cfg_zero_point_q);
+    assign core_mode_o        = core_mode_q;
+    assign core_relu_en_o     = core_relu_en_q;
+    assign core_num_rows_o    = core_num_rows_q;
+    assign core_right_shift_o = core_right_shift_q;
+    assign core_zero_point_o  = core_zero_point_q;
 
 endmodule
 

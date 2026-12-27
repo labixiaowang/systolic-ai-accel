@@ -1,0 +1,16 @@
+{
+  "seed": 20261227,
+  "array_n": 8,
+  "tile0": {
+    "num_rows": 8,
+    "relu_en": 1,
+    "right_shift": 5,
+    "zero_point": 3
+  },
+  "tile1": {
+    "num_rows": 12,
+    "relu_en": 0,
+    "right_shift": 6,
+    "zero_point": -4
+  }
+}

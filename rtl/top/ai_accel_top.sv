@@ -93,8 +93,9 @@ module ai_accel_top #(
     logic [STREAM_W-1:0] fifo_in_rdata;
     logic                fifo_in_empty;
 
-    // Async FIFO Out
+    // Async FIFO Out (carries 64-bit row data + 1-bit tile-end TLAST sideband)
     logic                fifo_out_winc;
+    logic                fifo_out_wlast;
     logic [STREAM_W-1:0] fifo_out_wdata;
     logic                fifo_out_full;
     logic                fifo_out_rinc;
@@ -108,10 +109,10 @@ module ai_accel_top #(
     logic                array_out_valid;
     logic [STREAM_W-1:0] array_out_data;
 
-    // Tile framing is governed by CFG_DIM.num_rows and STATUS.done / irq_done
+    // Input s_axis_tlast is optional (input framing governed by CFG_DIM.num_rows);
+    // Output m_axis_tlast asserts high on the final row beat of each completed tile.
     logic unused_s_axis_tlast;
     assign unused_s_axis_tlast = s_axis_tlast;
-    assign m_axis_tlast        = 1'b0;
 
     // AXI-Stream <-> Async FIFO wiring
     assign s_axis_tready = !fifo_in_full;
@@ -218,18 +219,18 @@ module ai_accel_top #(
     );
 
     async_fifo #(
-        .DATA_W (STREAM_W),
+        .DATA_W (STREAM_W + 1),
         .DEPTH  (FIFO_DEPTH)
     ) u_fifo_out (
         .wclk_i   (core_clk),
         .wrst_n_i (core_rst_sync_n),
         .winc_i   (fifo_out_winc),
-        .wdata_i  (fifo_out_wdata),
+        .wdata_i  ({fifo_out_wlast, fifo_out_wdata}),
         .wfull_o  (fifo_out_full),
         .rclk_i   (bus_clk),
         .rrst_n_i (bus_rst_sync_n),
         .rinc_i   (fifo_out_rinc),
-        .rdata_o  (m_axis_tdata),
+        .rdata_o  ({m_axis_tlast, m_axis_tdata}),
         .rempty_o (fifo_out_empty)
     );
 
@@ -262,6 +263,7 @@ module ai_accel_top #(
         .array_out_data_i      (array_out_data),
         .fifo_out_full_i       (fifo_out_full),
         .fifo_out_winc_o       (fifo_out_winc),
+        .fifo_out_last_o       (fifo_out_wlast),
         .fifo_out_data_o       (fifo_out_wdata)
     );
 

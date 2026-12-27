@@ -136,3 +136,20 @@ In the full **8×8 array**:
 2. **Reset Controllability**: `reset_sync` module must bypass the synchronizer chain directly to raw `rst_n` when `test_mode == 1`.
 3. **No Latches / No Tri-States / No Comb Loops**: Every `always_comb` assigns default values at the top.
 4. **Synchronous Design**: Single active clock edge (`posedge`) per flip-flop; no internal clock dividers.
+
+---
+
+## 8. Clock Power Budget, Backpressure & Architectural Risk Sign-off (`architecture` Skill Handoff)
+
+### 8.1 Clock Gating & Power Budget (`clock_power_budget`)
+| Clock Domain | Frequency | Est. Activity ($\alpha$) | Gating Class | Gated Register Bits | Total Domain Reg Bits | ICG Coverage |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `bus_clk` | 100 MHz | ~0.42 (AXI burst) | Always-On | 0 | ~1,170 | 0% (Always-On) |
+| `core_clk` (Regfile SRAM) | 250 MHz | ~0.12 (bursty tiles) | **High (`u_core_icg`)** | 12,635 | 13,734 | **92.0%** ($\ge 60\%$ target) |
+| `core_clk` (Foundry SRAM) | 250 MHz | ~0.12 (bursty tiles) | **High (`u_core_icg`)** | 4,443 | 5,542 | **80.2%** ($\ge 60\%$ target) |
+
+### 8.2 Backpressure, Packet Framing & Known V1 Scope Boundaries
+- **Lossless Backpressure**: When downstream `m_axis_tready == 0` fills `u_fifo_out` (`wfull == 1`), `pingpong_sram_ctrl` deasserts `pipe_advance` and `array_en_o`, freezing SRAM read pointers, skew/deskew shift registers, and all 64 PE accumulators in lockstep with zero dropped beats.
+- **AXI-Stream `m_axis_tlast` Framing**: `pingpong_sram_ctrl` marks the final output row of every tile (`out_cnt_d == tile_words_q`) and carries the 1-bit `TLAST` sideband through `u_fifo_out` (`65-bit` width) so SoC AXI-Stream DMA controllers receive exact packet boundaries.
+- **V1 Tiling Scope Note (Future V2 Enhancement)**: V1 outputs quantized `INT8` per tile ($M \times 8$ times $8 \times 8$). For deep layers with inner accumulation dimension $K > 8$, cross-$K$ partial-sum accumulation is currently performed on the host or scheduled for V2 on-chip INT32 accumulation buffer extension.
+

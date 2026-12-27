@@ -47,6 +47,7 @@ module pingpong_sram_ctrl #(
     // Output Async FIFO interface (core_clk write side)
     input  logic              fifo_out_full_i,
     output logic              fifo_out_winc_o,
+    output logic              fifo_out_last_o,
     output logic [DATA_W-1:0] fifo_out_data_o
 );
 
@@ -170,7 +171,9 @@ module pingpong_sram_ctrl #(
 
         case (state_q)
             ST_IDLE: begin
-                // Opportunistically pre-fill active bank while idle (only when gclk active)
+                // Pre-fill active_bank linearly up to DEPTH while idle.
+                // Never spill to standby_bank in ST_IDLE (target_words may still
+                // reflect the previous tile's CSR config before host updates CFG_DIM).
                 if (gclk_active_i && !fifo_in_empty_i && (bank_wr_cnt_q[active_bank_q] < (ADDR_W+1)'(DEPTH))) begin
                     fifo_in_rinc_o               = 1'b1;
                     bank_cs[active_bank_q]       = 1'b1;
@@ -182,7 +185,7 @@ module pingpong_sram_ctrl #(
                 if (start_pulse_i) begin
                     rd_cnt_d  = '0;
                     out_cnt_d = '0;
-                    if (bank_wr_cnt_q[active_bank_q] >= target_words) begin
+                    if (bank_wr_cnt_d[active_bank_q] >= target_words) begin
                         state_d = mode_i ? ST_LOAD_WEIGHT : ST_COMPUTE;
                     end else begin
                         state_d = ST_FILL_ACTIVE;
@@ -339,6 +342,7 @@ module pingpong_sram_ctrl #(
     assign array_data_o           = bank_rdata[sram_rd_bank_q];
 
     assign fifo_out_winc_o        = gclk_active_i && array_out_valid_i && pipe_advance;
+    assign fifo_out_last_o        = fifo_out_winc_o && (out_cnt_d == tile_words_q);
     assign fifo_out_data_o        = array_out_data_i;
 
 endmodule

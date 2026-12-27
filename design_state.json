@@ -1,0 +1,60 @@
+{
+  "design_name": "ai_accel_top",
+  "project": "systolic-ai-accel",
+  "technology_node": "55nm_cmos",
+  "pipeline_session_id": null,
+  "cross_domain_iteration_count": 0,
+  "pipeline_config": {
+    "max_cross_domain_iterations": 3,
+    "checkpoints": ["arch_signoff", "rtl_signoff", "dft_signoff", "pd_signoff"]
+  },
+  "constraints": {
+    "clock": {
+      "bus_clk_mhz": 100.0,
+      "core_clk_mhz": 250.0,
+      "clk_uncertainty_ps": 200
+    },
+    "pvt_corners": [
+      { "name": "ss_setup", "process": "SS", "voltage_v": 1.08, "temp_c": 125, "checks": ["setup"] },
+      { "name": "ff_hold",  "process": "FF", "voltage_v": 1.32, "temp_c": -40, "checks": ["hold"] }
+    ],
+    "timing": {
+      "wns_ns_target": 0.0,
+      "tns_ns_target": 0.0,
+      "hold_wns_ns_target": 0.0,
+      "fanout_max": 32,
+      "transition_ps_max": 400
+    },
+    "area": {
+      "utilization_pct_target": 68,
+      "utilization_pct_max": 80
+    },
+    "power": {
+      "leakage_pct_max": 15,
+      "ir_drop_pct_max": 5,
+      "gating_coverage_pct_min": 60,
+      "measured_rtl_gating_coverage_pct": 92.0
+    },
+    "dft": {
+      "scan_chains": 4,
+      "saf_coverage_pct": 98.0,
+      "transition_coverage_pct": 90.0,
+      "chain_balance_pct": 5.0
+    },
+    "objective": {
+      "mode": "satisfice",
+      "profile": "balanced",
+      "min_fidelity": "cts_proxy"
+    }
+  },
+  "stage_status": {
+    "architecture": { "signoff": true, "notes": "arch_spec.md v1.0 + Sec 8 clock_power_budget & backpressure" },
+    "rtl_design":   { "signoff": false, "notes": "9 SV modules + check_design_inputs PASS; awaiting EDA simulator/lint binary run" },
+    "verification": { "signoff": false, "notes": "Python Golden Model PASS; 3 SV TBs ready; awaiting VCS/Verilator execution" },
+    "synthesis":    { "signoff": false, "notes": "DC & Yosys scripts + SDC authored; awaiting 55nm .db run" },
+    "dft":          { "signoff": false, "notes": "4-chain DFT Compiler + TetraMAX SAF/Transition scripts authored; awaiting EDA run" },
+    "pd":           { "signoff": false, "notes": "Innovus MMMC/PnR + OpenROAD config authored; awaiting EDA run" }
+  },
+  "fix_requests": [],
+  "archive_fix_requests": []
+}

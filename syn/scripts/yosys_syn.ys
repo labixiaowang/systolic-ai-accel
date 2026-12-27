@@ -1,0 +1,30 @@
+# -----------------------------------------------------------------------------
+# Open-Source Yosys Synthesis Script for `ai_accel_top`
+# Usage: yosys -s syn/scripts/yosys_syn.ys | tee reports/yosys_syn.log
+# -----------------------------------------------------------------------------
+
+read_verilog -sv \
+    rtl/common/icg_cell.sv \
+    rtl/common/reset_sync.sv \
+    rtl/common/async_fifo.sv \
+    rtl/core/pe_int8.sv \
+    rtl/core/systolic_array.sv \
+    rtl/mem/sram_sp_wrapper.sv \
+    rtl/mem/pingpong_sram_ctrl.sv \
+    rtl/bus/axi_lite_ctrl.sv \
+    rtl/top/ai_accel_top.sv
+
+hierarchy -check -top ai_accel_top
+proc
+opt
+fsm
+opt
+memory
+opt
+techmap
+opt
+abc -g AND,NAND,OR,NOR,XOR,XNOR,MUX
+opt_clean -purge
+
+tee -o reports/yosys_area_stat.rpt stat
+write_verilog -noattr syn/out/ai_accel_top.yosys.v
