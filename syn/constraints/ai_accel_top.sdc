@@ -28,8 +28,17 @@ set_case_analysis 0 [get_ports scan_en]
 set_false_path -from [get_ports {bus_rst_n core_rst_n}]
 
 # 6. Bus-Domain Synchronous I/O Timing Budgets (30% external budget on 10ns bus_clk)
-set bus_inputs [remove_from_collection [all_inputs] \
-    [get_ports {bus_clk core_clk bus_rst_n core_rst_n test_mode scan_en}]]
+set bus_excl_ports [get_ports {bus_clk core_clk bus_rst_n core_rst_n test_mode scan_en}]
+if {[llength [info commands remove_from_collection]]} {
+    # Synopsys DC / PrimeTime / Formality
+    set bus_inputs [remove_from_collection [all_inputs] $bus_excl_ports]
+} else {
+    # OpenSTA (OpenROAD / ORFS) has no collection subtraction: filter the list
+    set bus_inputs [all_inputs]
+    foreach p $bus_excl_ports {
+        set bus_inputs [lsearch -inline -all -not -exact $bus_inputs $p]
+    }
+}
 set bus_outputs [all_outputs]
 
 set_input_delay  -clock bus_clk -max 3.000 $bus_inputs

@@ -122,6 +122,10 @@ module axi_lite_ctrl #(
     assign wr_data   = w_cap_q  ? wdata_q  : s_axil_wdata_i;
     assign wr_strb   = w_cap_q  ? wstrb_q  : s_axil_wstrb_i;
 
+    // Upper CSR data/strobe bits are reserved in v1.0 register map
+    logic unused_wr_upper;
+    assign unused_wr_upper = &{1'b0, wr_data[31:16], wr_strb[3:2]};
+
     // -------------------------------------------------------------------------
     // CDC: core_clk -> bus_clk (done toggle, busy, active_bank)
     // -------------------------------------------------------------------------
@@ -354,9 +358,10 @@ module axi_lite_ctrl #(
             // are guaranteed ready before pingpong_sram_ctrl samples start_pulse_o.
             start_pulse_dly_q  <= start_raw_pulse_core;
 
-            // Registered ICG enable (setup-safe, wakes core on start or FIFO data)
+            // Registered ICG enable (setup-safe, wakes core on start, done clear, or FIFO data)
             icg_wake_en_q      <= (!icg_en_sync_core_q[1]) ||
                                   core_busy_i ||
+                                  core_done_pulse_i ||
                                   start_raw_pulse_core ||
                                   start_pulse_dly_q ||
                                   (!fifo_in_empty_core_i);

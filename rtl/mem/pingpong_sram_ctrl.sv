@@ -186,7 +186,11 @@ module pingpong_sram_ctrl #(
                     rd_cnt_d  = '0;
                     out_cnt_d = '0;
                     if (bank_wr_cnt_d[active_bank_q] >= target_words) begin
-                        state_d = mode_i ? ST_LOAD_WEIGHT : ST_COMPUTE;
+                        if (mode_i) begin
+                            state_d = ST_LOAD_WEIGHT;
+                        end else begin
+                            state_d = ST_COMPUTE;
+                        end
                     end else begin
                         state_d = ST_FILL_ACTIVE;
                     end
@@ -195,7 +199,11 @@ module pingpong_sram_ctrl #(
 
             ST_FILL_ACTIVE: begin
                 if (bank_wr_cnt_q[active_bank_q] >= tile_words_q) begin
-                    state_d = mode_q ? ST_LOAD_WEIGHT : ST_COMPUTE;
+                    if (mode_q) begin
+                        state_d = ST_LOAD_WEIGHT;
+                    end else begin
+                        state_d = ST_COMPUTE;
+                    end
                 end else if (!fifo_in_empty_i) begin
                     fifo_in_rinc_o               = 1'b1;
                     bank_cs[active_bank_q]       = 1'b1;

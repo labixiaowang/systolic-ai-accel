@@ -13,11 +13,12 @@ cd "$ROOT_DIR"
 MODE="${1:-sim}"
 SIM="${SIM:-verilator}"
 TB="${TB:-tb_ai_accel_top}"
+PYTHON="${PYTHON:-python3}"   # Golden model needs Python >= 3.7
 BUILD_DIR="$ROOT_DIR/sim/build_${SIM}_${TB}"
 mkdir -p "$BUILD_DIR"
 
 # 1. Regenerate deterministic Golden Model hex vectors
-python3 model/golden_model.py --self-test --out-dir model/vectors
+"$PYTHON" model/golden_model.py --self-test --out-dir model/vectors
 
 if [[ "$MODE" == "lint" ]]; then
     echo "[INFO] Running RTL Lint with $SIM..."
@@ -44,7 +45,9 @@ case "$SIM" in
         "$BUILD_DIR/simv" +DUMP_VCD -l "$BUILD_DIR/sim.log"
         ;;
     verilator)
-        verilator --binary --timing -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
+        # -Wno-fatal: keep -Wall diagnostics visible but don't block the sim
+        # build on style warnings (strict checking lives in `make lint`).
+        verilator --binary --timing -Wall -Wno-fatal -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL \
             --trace --Mdir "$BUILD_DIR" --top-module "$TB" \
             -f sim/filelist.f "tb/${TB}.sv" -o "V${TB}"
         "$BUILD_DIR/V${TB}" +DUMP_VCD

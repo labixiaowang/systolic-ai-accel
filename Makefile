@@ -2,8 +2,11 @@
 # Top-Level Makefile — `systolic-ai-accel` (RTL-to-GDSII + Shift-Left DFT)
 # =============================================================================
 
-SIM ?= verilator
-TB  ?= tb_ai_accel_top
+SIM    ?= verilator
+TB     ?= tb_ai_accel_top
+# Golden model needs Python >= 3.7 (override: make PYTHON=/path/to/python3.x)
+PYTHON ?= python3
+export PYTHON
 
 .PHONY: help vectors lint sim sim_unit syn yosys lec lec_dft sta dft atpg pnr clean
 
@@ -26,7 +29,7 @@ help:
 	@echo "  make clean     - Remove temporary simulation/synthesis build artifacts"
 
 vectors:
-	python3 model/golden_model.py --self-test --out-dir model/vectors
+	$(PYTHON) model/golden_model.py --self-test --out-dir model/vectors
 
 lint:
 	chmod +x sim/run_sim.sh

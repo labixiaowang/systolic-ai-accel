@@ -30,7 +30,7 @@ module icg_cell (
 
     always_latch begin
         if (!clk_i) begin
-            en_latched_q <= en_i | test_en_i;
+            en_latched_q = en_i | test_en_i;
         end
     end
 

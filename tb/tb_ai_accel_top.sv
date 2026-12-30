@@ -185,12 +185,14 @@ module tb_ai_accel_top;
     endtask
 
     task automatic axis_push_word(input logic [63:0] word, input logic last);
-        s_axis_tdata  <= word;
-        s_axis_tvalid <= 1'b1;
-        s_axis_tlast  <= last;
+        @(negedge bus_clk);
+        s_axis_tdata  = word;
+        s_axis_tvalid = 1'b1;
+        s_axis_tlast  = last;
         do @(posedge bus_clk); while (!s_axis_tready);
-        s_axis_tvalid <= 1'b0;
-        s_axis_tlast  <= 1'b0;
+        #1;
+        s_axis_tvalid = 1'b0;
+        s_axis_tlast  = 1'b0;
     endtask
 
     // -------------------------------------------------------------------------

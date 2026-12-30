@@ -115,13 +115,26 @@ module tb_async_fifo;
         // 3. Concurrent async streaming (256 words) with random throttling
         fork
             begin : writer_proc
-                int w_idx = 100;
+                int   w_idx;
+                logic w_pending;
+                w_idx     = 100;
+                w_pending = 1'b0;
                 while (w_idx < 356) begin
                     @(posedge wclk);
-                    if (!wfull && (($urandom % 100) < 75)) begin
-                        winc  <= 1'b1;
-                        wdata <= expected_word(w_idx);
+                    if (winc && !wfull) begin
                         w_idx++;
+                        w_pending = 1'b0;
+                    end
+                    if (w_idx < 356) begin
+                        if (!w_pending) begin
+                            if (($urandom % 100) < 75) begin
+                                winc      <= 1'b1;
+                                wdata     <= expected_word(w_idx);
+                                w_pending  = 1'b1;
+                            end else begin
+                                winc <= 1'b0;
+                            end
+                        end
                     end else begin
                         winc <= 1'b0;
                     end
@@ -131,17 +144,21 @@ module tb_async_fifo;
             end
 
             begin : reader_proc
-                int r_idx = 100;
+                int r_idx;
+                r_idx = 100;
+                rinc <= 1'b0;
                 while (r_idx < 356) begin
                     @(posedge rclk);
-                    if (!rempty && (($urandom % 100) < 60)) begin
+                    if (rinc && !rempty) begin
                         if (rdata !== expected_word(r_idx)) begin
                             $error("[FAIL] Stream mismatch at %0d: got %016h, exp %016h",
                                    r_idx, rdata, expected_word(r_idx));
                             err_cnt++;
                         end
-                        rinc <= 1'b1;
                         r_idx++;
+                    end
+                    if (r_idx < 356) begin
+                        rinc <= (($urandom % 100) < 60);
                     end else begin
                         rinc <= 1'b0;
                     end

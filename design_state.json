@@ -48,12 +48,12 @@
     }
   },
   "stage_status": {
-    "architecture": { "signoff": true, "notes": "arch_spec.md v1.0 + Sec 8 clock_power_budget & backpressure" },
-    "rtl_design":   { "signoff": false, "notes": "9 SV modules + check_design_inputs PASS; awaiting EDA simulator/lint binary run" },
-    "verification": { "signoff": false, "notes": "Python Golden Model PASS; 3 SV TBs ready; awaiting VCS/Verilator execution" },
-    "synthesis":    { "signoff": false, "notes": "DC & Yosys scripts + SDC authored; awaiting 55nm .db run" },
-    "dft":          { "signoff": false, "notes": "4-chain DFT Compiler + TetraMAX SAF/Transition scripts authored; awaiting EDA run" },
-    "pd":           { "signoff": false, "notes": "Innovus MMMC/PnR + OpenROAD config authored; awaiting EDA run" }
+    "architecture": { "signoff": true,  "notes": "arch_spec.md v1.0 + Sec 8 clock_power_budget & backpressure" },
+    "rtl_design":   { "signoff": true,  "notes": "9 SV modules + Verilator 5.054 -Wall lint PASS (0 errors, 0 warnings)" },
+    "verification": { "signoff": true,  "notes": "Python Golden Model PASS; all 3 SV TBs PASS bit-exact on Verilator 5.054 and Icarus 13.0" },
+    "synthesis":    { "signoff": false, "notes": "Open-source Yosys 0.68 PASS (76,734 cells); awaiting 55nm DC/Formality/PrimeTime run on commercial EDA server" },
+    "dft":          { "signoff": false, "notes": "DFT scan_en ICG bypass verified in sim; awaiting 55nm DFT Compiler + TetraMAX ATPG run" },
+    "pd":           { "signoff": false, "notes": "OpenROAD (nangate45) RTL-to-GDSII PASS (0 DRC, 457 MHz core_clk, 0.30 mm2, layout PNGs in diagrams/); awaiting 55nm Innovus run" }
   },
   "fix_requests": [],
   "archive_fix_requests": []

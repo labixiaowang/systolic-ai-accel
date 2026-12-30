@@ -45,3 +45,7 @@ venv/
 Thumbs.db
 .vscode/
 *.swp
+env.local.sh
+.envbin/
+sim/build_*/
+syn/out/
